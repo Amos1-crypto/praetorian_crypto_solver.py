@@ -1,0 +1,64 @@
+
+---
+
+## README 2 — `pqc-beacon`
+
+```markdown
+# Post-Quantum Secure Beacon (ML-KEM Hybrid Channel)
+
+A demonstration of post-quantum key establishment for an implant/C2-style secure
+channel. Uses ML-KEM (NIST-standardized, formerly Kyber) for key exchange and
+AES-256-GCM for payload encryption, forming a hybrid KEM+AEAD construction.
+
+## Why
+
+Offensive tooling lives or dies on command-and-control traffic that doesn't get
+flagged, and classical key exchange is vulnerable to harvest-now-decrypt-later:
+traffic captured today can be decrypted once quantum hardware matures. This project
+is a proof of concept that the modern primitive — a post-quantum KEM — can be
+integrated into an offensive tool's handshake today.
+
+**This is a demonstration of PQC integration, not a novel cryptosystem.** The goal is
+to show the primitive and the hybrid pattern, not to claim deployability.
+
+## Design
+
+- **KEM for key establishment.** Encapsulation takes the public key and produces a
+  ciphertext plus a shared secret. Decapsulation takes the ciphertext and the secret
+  key and recovers the *same* shared secret. The ciphertext travels the wire; the
+  secret never does.
+- **Hybrid construction.** The KEM establishes the key; AES-256-GCM (an AEAD) provides
+  confidentiality and integrity for the actual traffic. This is the standard pattern:
+  KEM for key establishment, AEAD for data.
+- **Parameter set.** ML-KEM level 3 (~192-bit classical-equivalent security, the
+  common default for ML-KEM-768) balances key size against security margin. The
+  level is a constructor argument so the operator can trade margin for bandwidth.
+- **Hard failure on mismatch.** The demo asserts `client_secret == server_secret`. If
+  the shared secrets diverge the channel is broken, so that's a hard failure, not a
+  warning.
+
+## What works
+
+- ML-KEM keypair generation, encapsulate/decapsulate, shared-secret verification
+- AES-256-GCM encrypt/decrypt of a sample payload keyed by the KEM secret
+- Clear error message naming the library to install if the PQC dependency is missing
+
+## What's not here (documented on purpose)
+
+A real C2 channel would additionally need:
+
+- **Authentication** — the KEM establishes a secret but doesn't authenticate the
+  server; that's a separate step (e.g., a PQC signature).
+- **Replay protection** — no nonce/sequence enforcement yet.
+- **Forward secrecy via ratcheting** — the current demo establishes one static
+  secret per handshake.
+- **Traffic shaping** — the handshake is not shaped to blend with normal traffic.
+
+Naming these gaps is the point: a working demo and a deployable tool are different
+things, and conflating them is how crypto projects lose credibility.
+
+## Usage
+
+```bash
+pip install pqc-py   # or liboqs-python; see note below
+python pqc_beacon.py
